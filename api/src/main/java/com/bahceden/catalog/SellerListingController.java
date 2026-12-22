@@ -104,6 +104,9 @@ public class SellerListingController {
             description = "Durum ve kalıcı ad değişmez. Yayındaki ilanın değişikliği vitrinde hemen görünür.",
             security = @SecurityRequirement(name = OpenApiConfig.BEARER_SCHEME))
     @ListingResponses
+    @ApiResponse(responseCode = "409",
+            description = "Stok, satıcı düzenlerken değişti (PRODUCT_STOCK_CHANGED); hiçbir alan yazılmadı",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = ApiError.class)))
     @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     public SellerListingView update(@Parameter(hidden = true) @AuthenticationPrincipal Jwt token,

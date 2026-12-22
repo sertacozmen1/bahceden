@@ -250,6 +250,7 @@
       "priceInvalid": "Geçerli bir fiyat girin (örn. 24,50).",
       "stock": "Stok miktarı",
       "stockHint": "Elinizdeki miktar; sıfır yazarsanız ilan \"stokta yok\" görünür.",
+      "stockCurrent": "Şu anki stok: {stock, number}",
       "stockInvalid": "Stok için 0 veya daha büyük bir tam sayı girin.",
       "create": "Taslak olarak kaydet",
       "save": "Değişiklikleri kaydet",

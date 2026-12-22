@@ -121,4 +121,82 @@ describe("ListingForm", () => {
     expect(JSON.parse(String(init.body))).toMatchObject({ dispatchDays: 3 });
     expect(router.refresh).toHaveBeenCalled();
   });
+
+  describe("düzenlemede stok (fix-listing-lost-updates D3)", () => {
+    const stockBox = () => screen.getByLabelText<HTMLInputElement>("Stok miktarı");
+    const save = () => fireEvent.click(screen.getByRole("button", { name: "Değişiklikleri kaydet" }));
+    const sentBody = (fetchMock: ReturnType<typeof vi.fn>, call: number): unknown =>
+      JSON.parse(String((fetchMock.mock.calls[call] as [string, RequestInit])[1].body));
+    const soldTo = (stockQuantity: number, updatedAt: string): SellerListingView => ({
+      ...listing,
+      stockQuantity,
+      updatedAt,
+    });
+    const stockChanged = () =>
+      jsonResponse(409, {
+        code: "PRODUCT_STOCK_CHANGED",
+        message: "Stok bu arada değişti.",
+        fieldErrors: [{ field: "stockQuantity", message: "Stok bu arada değişti." }],
+      });
+
+    it("dokunulmamış stoku gördüğü değerle gönderir; art arda iki kayıt satışı ezmez", async () => {
+      const afterSale = soldTo(77, "2026-10-08T10:00:00Z");
+      const fetchMock = vi.fn().mockImplementation(async () => jsonResponse(200, afterSale));
+      vi.stubGlobal("fetch", fetchMock);
+      renderWithIntl(<ListingForm mode="edit" listing={listing} />);
+
+      save();
+      expect(await screen.findByText("Değişiklikler kaydedildi.")).toBeDefined();
+      expect(sentBody(fetchMock, 0)).toMatchObject({ stockQuantity: 80, expectedStockQuantity: 80 });
+      // Sayfa yenilenmesi beklenmeden kutu sunucunun döndürdüğü stoku gösterir.
+      expect(stockBox().value).toBe("77");
+
+      save();
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+      expect(sentBody(fetchMock, 1)).toMatchObject({ stockQuantity: 77, expectedStockQuantity: 77 });
+    });
+
+    it("sayfa yenilenince dokunulmamış kutu güncellenir", () => {
+      const { rerender } = renderWithIntl(<ListingForm mode="edit" listing={listing} />);
+
+      rerender(<ListingForm mode="edit" listing={soldTo(77, "2026-10-08T10:00:00Z")} />);
+
+      expect(stockBox().value).toBe("77");
+    });
+
+    it("yazılmış stok yenilemede korunur ve yazmaya başlarken görülen değerle gönderilir", async () => {
+      const fetchMock = vi.fn().mockResolvedValue(stockChanged());
+      vi.stubGlobal("fetch", fetchMock);
+      const { rerender } = renderWithIntl(<ListingForm mode="edit" listing={listing} />);
+
+      fireEvent.change(stockBox(), { target: { value: "100" } });
+      rerender(<ListingForm mode="edit" listing={soldTo(77, "2026-10-08T10:00:00Z")} />);
+      expect(stockBox().value).toBe("100");
+
+      save();
+      await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+      expect(sentBody(fetchMock, 0)).toMatchObject({ stockQuantity: 100, expectedStockQuantity: 80 });
+    });
+
+    it("çakışmada hatayı ve güncel stoku gösterir; yeniden kayıt güncel stoka dayanır", async () => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(stockChanged())
+        .mockResolvedValueOnce(jsonResponse(200, soldTo(100, "2026-10-08T11:00:00Z")));
+      vi.stubGlobal("fetch", fetchMock);
+      const { rerender } = renderWithIntl(<ListingForm mode="edit" listing={listing} />);
+
+      fireEvent.change(stockBox(), { target: { value: "100" } });
+      save();
+      expect(await screen.findByText("Stok bu arada değişti.")).toBeDefined();
+      expect(router.refresh).toHaveBeenCalled();
+      rerender(<ListingForm mode="edit" listing={soldTo(77, "2026-10-08T10:00:00Z")} />);
+      expect(screen.getByText("Şu anki stok: 77")).toBeDefined();
+      expect(stockBox().value).toBe("100");
+
+      save();
+      expect(await screen.findByText("Değişiklikler kaydedildi.")).toBeDefined();
+      expect(sentBody(fetchMock, 1)).toMatchObject({ stockQuantity: 100, expectedStockQuantity: 77 });
+    });
+  });
 });

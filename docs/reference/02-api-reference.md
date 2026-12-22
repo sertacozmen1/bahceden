@@ -58,6 +58,7 @@ Tüm hatalar aynı şekli kullanır:
 | `PRODUCT_INVALID_TRANSITION` | 409 | İlanın şimdiki durumundan bu geçiş yapılamaz ([ADR-047](../adr/047-listing-states-removed-and-named-transitions.md)) |
 | `PRODUCT_PHOTO_REQUIRED` | 409 | Yayına alma / yeniden açma fotoğraf ister; yayındaki ilanın son fotoğrafı silinemez |
 | `PRODUCT_PHOTO_LIMIT_REACHED` | 409 | İlan başına 5 fotoğraf sınırı doldu |
+| `PRODUCT_STOCK_CHANGED` | 409 | Satıcı stoku değiştirirken stok satış veya iptalle değişti; hiçbir alan yazılmadı ([ADR-115](../adr/115-stock-written-against-expected-value.md)) |
 | `INTERNAL_ERROR` | 500 | Beklenmeyen hata; ayrıntı yalnızca sunucu log'unda |
 
 - `message` kullanıcıya gösterilebilir ve **isteğin dilindedir**: `Accept-Language` başlığına göre `tr` ya da `en`; başlık yoksa veya yalnızca desteklenmeyen dil bildiriyorsa Türkçe. Alan hataları (`fieldErrors[].message`) ve bilgilendirme yanıtlarındaki `message` alanları da aynı kurala uyar. `code` dilden bağımsızdır ([ADR-031](../adr/031-api-messages-by-accept-language.md)).
@@ -432,7 +433,7 @@ Change `add-product-listings`; kararlar [ADR-047](../adr/047-listing-states-remo
 | `GET /api/v1/product-photos/{key}` | açık | `200` `image/jpeg`, `max-age=31536000, immutable` | 404 | - |
 | `GET /api/v1/sellers/me/products` | `ROLE_SELLER` + onaylı satıcı | `200` `PageResponseSellerListingView` | 401, 403 (`AUTH_FORBIDDEN`, `SELLER_NOT_APPROVED`) | - |
 | `POST /api/v1/sellers/me/products` | aynı | `201` `SellerListingView` + `Location` | 400, 401, 403 | - |
-| `GET`, `PUT /api/v1/sellers/me/products/{id}` | aynı | `200` `SellerListingView` | 400, 401, 403, 404 | - |
+| `GET`, `PUT /api/v1/sellers/me/products/{id}` | aynı | `200` `SellerListingView` | 400, 401, 403, 404; `PUT` ayrıca 409 (`PRODUCT_STOCK_CHANGED`) | - |
 | `POST /api/v1/sellers/me/products/{id}/photos` | aynı | `200` `SellerListingView` | 400 (`photo`), 401, 403, 404, 409 (`PRODUCT_PHOTO_LIMIT_REACHED`), 429 | hesap: saatte 60 |
 | `DELETE /api/v1/sellers/me/products/{id}/photos/{photoId}` | aynı | `200` | 401, 403, 404, 409 (`PRODUCT_PHOTO_REQUIRED`) | - |
 | `PUT /api/v1/sellers/me/products/{id}/photos/order` | aynı | `200` | 400 (`photoIds`), 401, 403, 404 | - |
@@ -470,7 +471,7 @@ Change `add-cart-and-checkout`; kararlar [ADR-054](../adr/054-split-payment-via-
 | `GET /api/v1/sellers/me/orders/{id}` | aynı | `200` `SellerOrderDetail` | 401, 403, 404 (`SELLER_ORDER_NOT_FOUND`) | - |
 | `POST /api/v1/sellers/me/orders/{id}/cancel` | aynı | `200` `SellerOrderDetail` | 400 (`reason`), 401, 403, 404, 409 (`ORDER_INVALID_TRANSITION`, `ORDER_ALREADY_SHIPPED`), 502 | - |
 
-- **Vitrin:** `ProductSummary` ve `ProductDetail` `purchasable` taşır; `ProductDetail` ayrıca `dispatchDays` ve `id` (sepete ekleme için). `ListingRequest.dispatchDays` isteğe bağlıdır (1–3; yoksa yeni ilanda 2).
+- **Vitrin:** `ProductSummary` ve `ProductDetail` `purchasable` taşır; `ProductDetail` ayrıca `dispatchDays` ve `id` (sepete ekleme için). `ListingRequest.dispatchDays` isteğe bağlıdır (1–3; yoksa yeni ilanda 2). `ListingRequest.expectedStockQuantity` isteğe bağlıdır: güncellemede satıcının gördüğü stok ([ADR-115](../adr/115-stock-written-against-expected-value.md)).
 - **Sepet:** fiyat ve stok her okumada üründen gelir; satıcı grubu başına `itemsTotal`, `shippingFee`, `freeShippingRemaining`, `dispatchDays`; sepet için `itemCount`, toplamlar ve `hasUnavailableItems`. Satın alınamaz hale gelen satır `available = false` ile kalır ve toplama girmez.
 - **Kargo ücreti:** satıcı başına 9900 kuruş; satıcının ürün tutarı 100000 kuruş ve üzerindeyse 0. **Komisyon:** satıcı siparişi başına `min(tutar, yuvarla(tutar × %5) + 300)`, hakediş = tutar − komisyon. Değerler sipariş anında yazılır.
 - **E-posta doğrulaması:** `POST /orders` doğrulanmamış hesapta `422 ORDER_EMAIL_NOT_VERIFIED` döner; durum güncel kayıttan okunur. Aynı `Idempotency-Key` ile tekrar kapıdan önce değerlendirilir. Sepet, adresler ve `POST /orders/{n}/payment` doğrulama istemez ([ADR-093](../adr/093-order-requires-verified-email.md)).

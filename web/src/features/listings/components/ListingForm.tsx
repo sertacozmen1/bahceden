@@ -18,6 +18,7 @@ import {
   type SellerListingView,
 } from "@/features/listings/api";
 import { listingBffPaths } from "@/features/listings/bff";
+import { ApiRequestError } from "@/lib/apiError";
 import { postToBff } from "@/lib/bffClient";
 import { parseMinorUnits, toPriceInput } from "@/lib/money";
 
@@ -29,9 +30,23 @@ import { parseMinorUnits, toPriceInput } from "@/lib/money";
  * Fiyat TL olarak yazılır ve gönderilmeden önce kuruşa çevrilir; bu girdi
  * ayrıştırmasıdır, otorite `api`'dir (ADR-006). Sunucunun alan hataları ilgili
  * alana bağlanır.
+ *
+ * Stok, form açıkken satışla değişebilir (ADR-116): dokunulmamış kutu her zaman
+ * sunucudaki stoku gösterir; yazılan stok, satıcının yazmaya başlarken gördüğü
+ * değerle birlikte gönderilir ve `api` arada değişmişse reddeder.
  */
 
 const STOCK_PATTERN = /^\d+$/;
+
+const STOCK_CHANGED = "PRODUCT_STOCK_CHANGED";
+
+/** Satıcının yazdığı stok; `seen` yazmaya başlarken gördüğü değer, çakışmadan sonra yoktur (güncel değer geçerli). */
+type StockEdit = { readonly text: string; readonly seen?: number };
+
+/** Kaydın yanıtı, sayfa yenilenip yeni veri gelene kadar daha günceldir. */
+function newest(listing: SellerListingView, saved: SellerListingView | undefined): SellerListingView {
+  return saved !== undefined && Date.parse(saved.updatedAt) > Date.parse(listing.updatedAt) ? saved : listing;
+}
 
 type ListingFormProps =
   | { readonly mode: "create" }
@@ -48,12 +63,16 @@ export function ListingForm(props: ListingFormProps) {
   const [errors, setErrors] = useState<FormErrors>(noErrors);
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [savedListing, setSavedListing] = useState<SellerListingView>();
+  const [stockEdit, setStockEdit] = useState<StockEdit>();
+  const currentStock = initial === undefined ? undefined : newest(initial, savedListing).stockQuantity;
+  const stockConflict = currentStock !== undefined && stockEdit !== undefined && stockEdit.seen === undefined;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const priceAmount = parseMinorUnits(String(data.get("price") ?? ""));
-    const stockText = String(data.get("stock") ?? "").trim();
+    const stockText = (stockEdit?.text ?? String(currentStock ?? "")).trim();
     const early: Record<string, string> = {};
     if (priceAmount === undefined) {
       early.priceAmount = t("priceInvalid");
@@ -84,12 +103,23 @@ export function ListingForm(props: ListingFormProps) {
           router.push(`/seller/products/${created.id}`);
         }
       } else {
-        await postToBff<SellerListingView>(listingBffPaths.listing(props.listing.id), body, "PUT");
+        const updated = await postToBff<SellerListingView>(
+          listingBffPaths.listing(props.listing.id),
+          { ...body, expectedStockQuantity: stockEdit?.seen ?? currentStock },
+          "PUT",
+        );
+        setSavedListing(updated);
+        setStockEdit(undefined);
         setSaved(true);
         router.refresh();
       }
     } catch (error) {
       setErrors(toFormErrors(error, errorTexts));
+      if (error instanceof ApiRequestError && error.code === STOCK_CHANGED) {
+        // Yazılan sayı kalır; yeniden kaydetmek artık ekranda görünen güncel stoka dayanır.
+        setStockEdit({ text: stockText });
+        router.refresh();
+      }
     } finally {
       setPending(false);
     }
@@ -152,8 +182,11 @@ export function ListingForm(props: ListingFormProps) {
             type="text"
             inputMode="numeric"
             autoComplete="off"
-            hint={t("stockHint")}
-            defaultValue={initial === undefined ? undefined : String(initial.stockQuantity)}
+            hint={stockConflict ? t("stockCurrent", { stock: currentStock }) : t("stockHint")}
+            value={stockEdit?.text ?? String(currentStock ?? "")}
+            onValueChange={(text) =>
+              setStockEdit((edit) => ({ text, seen: edit === undefined ? currentStock : edit.seen }))
+            }
             error={errors.fields.stockQuantity}
           />
         </div>

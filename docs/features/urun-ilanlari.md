@@ -2,12 +2,12 @@
 
 **Durum:** Yayında
 **İlk sürüm:** 2026-10-08
-**Son değişiklik:** 2026-10-08
+**Son değişiklik:** 2026-12-22
 
 | | |
 |---|---|
 | **Ürün belgesi** | [Ürün İlanları](../product/urun-ilanlari.md) |
-| **Kararlar** | Çerçeve: [ADR-038](../adr/038-listings-publish-immediately-with-admin-takedown.md), [ADR-039](../adr/039-uploads-on-local-volume-served-by-api.md), [ADR-044](../adr/044-seller-role-follows-status-with-query-gate.md). Uygulama: [ADR-047](../adr/047-listing-states-removed-and-named-transitions.md) … [ADR-053](../adr/053-admin-listing-moderation-shared-reason-dialog.md) |
+| **Kararlar** | Çerçeve: [ADR-038](../adr/038-listings-publish-immediately-with-admin-takedown.md), [ADR-039](../adr/039-uploads-on-local-volume-served-by-api.md), [ADR-044](../adr/044-seller-role-follows-status-with-query-gate.md). Uygulama: [ADR-047](../adr/047-listing-states-removed-and-named-transitions.md) … [ADR-053](../adr/053-admin-listing-moderation-shared-reason-dialog.md). Eşzamanlı değişiklik: [ADR-114](../adr/114-listing-writes-lock-product-row.md) … [ADR-116](../adr/116-listing-form-tracks-seen-stock.md) |
 | **Spec (capability)** | `openspec/specs/product-listings` (yeni); `openspec/specs/storefront-catalog` (kapak fotoğrafı, ürün detayı) |
 | **Change'ler** | `openspec/changes/archive/2026-10-08-add-product-listings` (archive edildi) |
 | **Rehberler** | [Yerel geliştirme](../how-to/yerel-gelistirme.md), [Admin yetkisi verme](../how-to/admin-yetkisi-verme.md) |
@@ -22,7 +22,7 @@ Onaylı üretici "Ürünlerim" ekranından yeni ilan açar: ad, birim, fiyat ve 
 
 ## Bilinçli sınırlar
 
-- **Sepet ve sipariş** ayrı feature'dır: [Sepet ve Sipariş](sepet-ve-siparis.md). Stok ödeme anında düşer ([ADR-066](../adr/066-payment-redirect-verify-lock-stock-on-success.md)); satıcı stoğu ilandan da günceller.
+- **Sepet ve sipariş** ayrı feature'dır: [Sepet ve Sipariş](sepet-ve-siparis.md). Stok ödeme anında düşer ([ADR-066](../adr/066-payment-redirect-verify-lock-stock-on-success.md)); satıcı stoğu ilandan da günceller. Satıcı düzenlerken satış olursa dokunmadığı stok korunur; stoğu değiştirdiyse güncel sayıyı görüp yeniden kaydeder ([ADR-115](../adr/115-stock-written-against-expected-value.md)).
 - **Kategori, arama, filtre ve varyant yok.**
 - **Kargo** ayrı feature'dır: [Kargo ve Teslimat](kargo-ve-teslimat.md). İlan yalnızca kargoya verme süresini taşır ([ADR-061](../adr/061-listing-dispatch-days-business-days-weekends-only.md)).
 - **Alıcı ilan şikâyet edemez.**
@@ -37,6 +37,7 @@ Onaylı üretici "Ürünlerim" ekranından yeni ilan açar: ad, birim, fiyat ve 
 
 ## Tarihçe
 
+- 2026-12-22: İlan düzenleme, fotoğraf yükleme ve admin kaldırma artık satışın düşürdüğü stoku ve ilanın durumunu ezmez. İlan işlemleri ürün satırını kilitler; güncelleme isteği satıcının gördüğü stoku taşır (`expectedStockQuantity`, çakışmada 409 `PRODUCT_STOCK_CHANGED`); form dokunulmamış kutuda güncel stoku gösterir. Eşzamanlı iki fotoğraf yüklemesi artık 500 vermez. Change `fix-listing-lost-updates` (ADR-114, ADR-115, ADR-116).
 - 2026-10-08: İlana kargoya verme süresi (1–3 iş günü; istekte isteğe bağlı, varsayılan 2) eklendi ([ADR-061](../adr/061-listing-dispatch-days-business-days-weekends-only.md)). "Ürünlerim" ve ilan detayında ödeme hesabı etkin değilse "ürünleriniz henüz satın alınamıyor" uyarısı; satıcı panelinde sekmeler (Ürünlerim · Gelen siparişler · Ödeme bilgileri). Change `add-cart-and-checkout`.
 - 2026-10-08: `add-product-listings` change'i kullanıcı onayıyla archive edildi (`openspec/changes/archive/2026-10-08-add-product-listings/`). Ön koşullar: PR #2 `main`'e merge edildi ve CI 4/4 yeşil (run `37792192822`); delta spec'ler ana spec'lere sync edildi; D1–D7 → ADR-047…053; dokümanlar güncel. Taşımada göreli linkler bir seviye uzatıldı. Gerçek cihaz doğrulaması açık ve notlu.
 - 2026-10-08: İlk sürüm (change `add-product-listings`).

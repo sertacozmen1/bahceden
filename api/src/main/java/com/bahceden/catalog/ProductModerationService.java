@@ -19,6 +19,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Admin'in ilan denetimi (ADR-038 §3, add-product-listings D7): listeleme,
@@ -27,7 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>Geçişin kendisi (izin, fotoğraf koşulu, geçmiş kaydı) satıcı geçişleriyle
  * aynı yerden, {@link ListingService#apply} üzerinden yapılır; kural iki kez
  * yazılmaz (K9). Karar satıcıya hesabının dilinde e-postayla bildirilir;
- * gönderim hatası kararı geri almaz (ADR-019). Seed satıcılarının hesabı yoktur,
+ * gönderim commit'ten sonra yapılır (SMTP beklerken ürün satırı kilitli kalmaz,
+ * ADR-114) ve hatası kararı geri almaz (ADR-019). Seed satıcılarının hesabı yoktur,
  * onlarda e-posta adımı atlanır.
  */
 @Service
@@ -87,7 +90,7 @@ public class ProductModerationService {
     }
 
     private AdminProductSummary decide(long adminAccountId, long productId, ProductTransition transition, String reason) {
-        var product = products.findById(productId).orElseThrow(ListingService::productNotFound);
+        var product = products.findByIdForUpdate(productId).orElseThrow(ListingService::productNotFound);
         listings.apply(product, transition, reason, adminAccountId);
         notifySeller(product, transition, reason);
         log.info("İlan denetimi: ilan {}, {}, admin {}", productId, transition, adminAccountId);
@@ -103,8 +106,17 @@ public class ProductModerationService {
             var body = transition.requiresReason()
                     ? messages.get(prefix + ".body", locale, product.getName(), reason, link)
                     : messages.get(prefix + ".body", locale, product.getName(), link);
-            if (!mailSender.send(owner.getEmail(), messages.get(prefix + ".subject", locale), body)) {
-                log.warn("İlan denetimi e-postası gönderilemedi; karar geçerli: ilan {}", product.getId());
+            sendAfterCommit(owner.getEmail(), messages.get(prefix + ".subject", locale), body, product.getId());
+        });
+    }
+
+    private void sendAfterCommit(String to, String subject, String body, long productId) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                if (!mailSender.send(to, subject, body)) {
+                    log.warn("İlan denetimi e-postası gönderilemedi; karar geçerli: ilan {}", productId);
+                }
             }
         });
     }
