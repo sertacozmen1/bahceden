@@ -18,6 +18,9 @@ type FormFieldProps = {
   readonly maxLength?: number;
   /** Düzeltip yeniden gönderilen formda önceki değer. */
   readonly defaultValue?: string;
+  /** Değeri çağıran tutuyorsa `onValueChange` ile birlikte; `defaultValue` yerine geçer. */
+  readonly value?: string;
+  readonly onValueChange?: (value: string) => void;
   readonly className?: string;
 };
 
@@ -32,6 +35,8 @@ export function FormField({
   inputMode,
   maxLength,
   defaultValue,
+  value,
+  onValueChange,
   className,
 }: FormFieldProps) {
   const hintId = hint === undefined ? undefined : `${id}-ipucu`;
@@ -50,6 +55,8 @@ export function FormField({
         inputMode={inputMode}
         maxLength={maxLength}
         defaultValue={defaultValue}
+        value={value}
+        onChange={onValueChange === undefined ? undefined : (event) => onValueChange(event.currentTarget.value)}
         required
         aria-invalid={error !== undefined}
         aria-describedby={describedBy}

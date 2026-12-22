@@ -35,9 +35,31 @@ touched "docs/"   && docs=1
 
 fail() { echo "pre-commit: $1" >&2; exit 1; }
 
+# JAVA_HOME'u olmayan oturumda da api testleri koşabilsin: IDE, kendisini açan
+# programın ortamını devralır ve sonradan tanımlanan değişkeni görmeyebilir.
+# Tanımlı ve çalışan bir JAVA_HOME'a dokunulmaz; yoksa IntelliJ'nin JDK dizininde
+# projenin sürümü (21, api/pom.xml) aranır.
+ensure_java_home() {
+  if [ -n "${JAVA_HOME:-}" ]; then
+    { [ -x "$JAVA_HOME/bin/java" ] || [ -x "$JAVA_HOME/bin/java.exe" ]; } && return 0
+  fi
+  for jdk in "$HOME"/.jdks/*-21*; do
+    if [ -x "$jdk/bin/java" ] || [ -x "$jdk/bin/java.exe" ]; then
+      JAVA_HOME=$jdk
+      export JAVA_HOME
+      echo "pre-commit: JAVA_HOME tanımlı değil, bulunan JDK kullanılıyor: $JAVA_HOME"
+      return 0
+    fi
+  done
+  # PATH'te java varsa mvnw onu kullanır.
+  if [ -z "${JAVA_HOME:-}" ] && command -v java >/dev/null 2>&1; then return 0; fi
+  fail "JDK 21 bulunamadı; JAVA_HOME tanımlayın (docs/how-to/yerel-gelistirme.md, 2. adım)"
+}
+
 # ── api/ ────────────────────────────────────────────────
 if [ "$api" = 1 ]; then
   if [ -x api/mvnw ]; then
+    ensure_java_home
     echo "pre-commit: api testleri (./mvnw -B -q test)"
     (cd api && ./mvnw -B -q test) || fail "api testleri başarısız"
   elif [ -f api/pom.xml ]; then

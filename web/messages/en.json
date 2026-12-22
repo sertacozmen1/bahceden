@@ -250,6 +250,7 @@
       "priceInvalid": "Enter a valid price (e.g. 24.50).",
       "stock": "Stock quantity",
       "stockHint": "The amount you have; with zero the listing shows as \"out of stock\".",
+      "stockCurrent": "Current stock: {stock, number}",
       "stockInvalid": "Enter a whole number of 0 or more for stock.",
       "create": "Save as draft",
       "save": "Save changes",

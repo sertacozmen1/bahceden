@@ -23,6 +23,8 @@ import jakarta.validation.constraints.Size;
  * @param stockQuantity eldeki miktar
  * @param dispatchDays  kargoya verme süresi (1–3 iş günü); gönderilmezse yeni ilanda 2,
  *                      güncellemede mevcut değer (add-cart-and-checkout D3)
+ * @param expectedStockQuantity güncellemede satıcının gördüğü stok; {@code stockQuantity} ile
+ *                      karşılaştırılır (ADR-115), yeni ilanda yok sayılır
  */
 @Schema(name = "ListingRequest", description = "İlan oluşturma veya güncelleme isteği")
 public record ListingRequest(
@@ -62,5 +64,14 @@ public record ListingRequest(
                 example = "2")
         @Min(value = 1, message = "{validation.listingDispatchDays.range}")
         @Max(value = 3, message = "{validation.listingDispatchDays.range}")
-        Integer dispatchDays) {
+        Integer dispatchDays,
+
+        @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true,
+                description = """
+                        Güncellemede satıcının ekranda gördüğü stok. stockQuantity bununla aynıysa stok değişmez;
+                        farklıysa yalnızca güncel stok hâlâ bu değerse yazılır, değilse PRODUCT_STOCK_CHANGED döner.
+                        Gönderilmezse stockQuantity olduğu gibi yazılır. Yeni ilanda yok sayılır.""",
+                example = "80")
+        @Min(value = 0, message = "{validation.listingExpectedStock.min}")
+        Integer expectedStockQuantity) {
 }

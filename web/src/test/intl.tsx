@@ -16,9 +16,12 @@ export const testLocale: { current: Locale } = { current: "tr" };
 
 export function renderWithIntl(ui: ReactElement, locale: Locale = "tr"): RenderResult {
   testLocale.current = locale;
-  return render(
-    <NextIntlClientProvider locale={locale} messages={messagesFor(locale)} timeZone="Europe/Istanbul">
-      {ui}
-    </NextIntlClientProvider>,
-  );
+  // Sarmalayıcı olarak verilir: `rerender` da aynı dil bağlamında çizer.
+  return render(ui, {
+    wrapper: ({ children }) => (
+      <NextIntlClientProvider locale={locale} messages={messagesFor(locale)} timeZone="Europe/Istanbul">
+        {children}
+      </NextIntlClientProvider>
+    ),
+  });
 }

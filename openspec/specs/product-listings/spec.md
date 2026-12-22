@@ -1,7 +1,7 @@
 # product-listings Specification
 
 ## Purpose
-Onaylı satıcının ürün ilanı oluşturmasını, düzenlemesini, 1–5 fotoğraf yükleyip sıralamasını ve ilanı yayına almasını, yayından çekmesini, arşivlemesini; admin'in uygunsuz ilanı gerekçeyle kaldırmasını ve yeniden açmasını, her geçişin silinmeyen bir geçmişte tutulmasını tanımlar. Kararlar: ADR-038, ADR-039, ADR-047…053. İlan kargoya verme süresini taşır (ADR-061, add-cart-and-checkout). Stok sipariş akışında düşer ve iptalde geri eklenir (cart-and-checkout, orders). Kategori ve arama bu capability'nin bugünkü kapsamı dışındadır.
+Onaylı satıcının ürün ilanı oluşturmasını, düzenlemesini, 1–5 fotoğraf yükleyip sıralamasını ve ilanı yayına almasını, yayından çekmesini, arşivlemesini; admin'in uygunsuz ilanı gerekçeyle kaldırmasını ve yeniden açmasını, her geçişin silinmeyen bir geçmişte tutulmasını tanımlar. Kararlar: ADR-038, ADR-039, ADR-047…053, ADR-114…116. İlan kargoya verme süresini taşır (ADR-061, add-cart-and-checkout). Stok sipariş akışında düşer ve iptalde geri eklenir (cart-and-checkout, orders). Kategori ve arama bu capability'nin bugünkü kapsamı dışındadır.
 
 ## Requirements
 
@@ -16,7 +16,9 @@ Sistem, satıcı kaydı `APPROVED` olan bir hesabın ürün ilanı oluşturması
 - stok miktarı;
 - **kargoya verme süresi** (1, 2 veya 3 iş günü).
 
-Kargoya verme süresi istekte gönderilmezse yeni ilanda 2 iş günü olur; güncellemede mevcut değer korunur. Yeni ilan `DRAFT` durumunda açılır ve vitrinde görünmez. Her işlem önce onaylı satıcı kapısından, sonra sorgu seviyesindeki sahiplik denetiminden geçer.
+Kargoya verme süresi istekte gönderilmezse yeni ilanda 2 iş günü olur; güncellemede mevcut değer korunur. Yeni ilan `DRAFT` durumunda açılır ve vitrinde görünmez. Güncellemede istemci, satıcının gördüğü stoğu da gönderebilir. Gönderilen stok bu değerle aynıysa stok değişmez; farklıysa yalnızca güncel stok hâlâ satıcının gördüğü değerse yazılır.
+
+Her işlem önce onaylı satıcı kapısından, sonra sorgu seviyesindeki sahiplik denetiminden geçer.
 
 #### Scenario: Taslak ilan oluşturma
 - **WHEN** onaylı satıcı kurallara uyan bir ilan gönderir
@@ -41,6 +43,18 @@ Kargoya verme süresi istekte gönderilmezse yeni ilanda 2 iş günü olur; gün
 #### Scenario: Yayındaki ilanı düzenleme
 - **WHEN** satıcı yayındaki ilanının fiyatını veya stokunu değiştirir
 - **THEN** değişiklik kaydedilir ve vitrinde hemen görünür; ilan yayında kalır
+
+#### Scenario: Satış sırasında başka alan düzenlenir
+- **WHEN** satıcı düzenleme sayfasında stoğu 10 görür, bu sırada 3 adet satılır ve satıcı stoğa dokunmadan açıklamayı kaydeder
+- **THEN** açıklama kaydedilir ve stok 7 kalır
+
+#### Scenario: Satış sırasında stok düzenlenir
+- **WHEN** satıcı stoğu 10 görürken 3 adet satılır ve satıcı stoğu 15 yapıp kaydeder
+- **THEN** istek çakışma hatasıyla reddedilir, ilanın hiçbir alanı değişmez ve satıcıya güncel stok gösterilir
+
+#### Scenario: Çakışmadan sonra yeniden kaydetme
+- **WHEN** satıcı güncel stoğu gördükten sonra yeni stoğu yeniden kaydeder ve bu arada stok değişmemiştir
+- **THEN** satıcının yazdığı stok kaydedilir
 
 ### Requirement: İlan fotoğrafları
 
@@ -130,3 +144,19 @@ Sistem ilanın her durum geçişinde önceki ve yeni durumu, gerekçeyi, geçiş
 #### Scenario: Geçmiş tutulur
 - **WHEN** bir ilan yayına alınır, admin tarafından kaldırılır ve yeniden açılır
 - **THEN** üç geçiş, yapanı ve gerekçesiyle birlikte sırayla kayıtlıdır
+
+### Requirement: Eşzamanlı ilan değişiklikleri birbirini ezmez
+
+Satıcının ilan işlemleri, admin denetimi, ödeme ve sipariş iptali aynı ilanı aynı anda değiştirdiğinde sistem her değişikliği SHALL korur: bir işlem, başka bir işlemin yazdığı stoğu veya durumu eski değerine döndürmez. Durum geçişi ilanın güncel durumuna göre denetlenir. Fotoğraf işlenirken aynı ürünün ödemesi beklemez.
+
+#### Scenario: Fotoğraf yüklenirken satış
+- **WHEN** stoğu 10 olan ilana yüklenen fotoğraf işlenirken 3 adet satılır
+- **THEN** fotoğraf eklenir, stok 7 kalır ve ödeme fotoğrafın işlenmesini beklemez
+
+#### Scenario: Fotoğraf yüklenirken kaldırma
+- **WHEN** yayındaki ilana yüklenen fotoğraf işlenirken admin ilanı kaldırır
+- **THEN** fotoğraf eklenir ve ilan `REMOVED` kalır
+
+#### Scenario: Eşzamanlı fotoğraf yükleme
+- **WHEN** 4 fotoğrafı olan ilana aynı anda iki fotoğraf yüklenir
+- **THEN** biri eklenir, diğeri reddedilir ve ilanın 5 fotoğrafı olur

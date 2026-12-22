@@ -41,7 +41,9 @@ import org.springframework.web.multipart.MultipartFile;
  * ADR-044): askıdaki satıcının token'ında rol hâlâ dursa bile işlem reddedilir.
  * İkinci adım sahipliktir: ilan bu satıcının kimliğiyle sorgulanır
  * ({@link ProductRepository#findByIdAndSellerId}, ADR-007); başka satıcının
- * ilanı 404 olur.
+ * ilanı 404 olur. İlanı değiştiren metotlar satırı kilitleyerek okur
+ * ({@link ProductRepository#findOwnForUpdate}, ADR-114): satışın düşürdüğü stok
+ * ve adminin değiştirdiği durum ezilmez.
  *
  * <p>Dosyalar veritabanıyla tutarlı tutulur (ADR-042 deseni): transaction geri
  * alınırsa yazılan dosyalar silinir; silinen fotoğrafın dosyaları ancak
@@ -110,12 +112,16 @@ public class ListingService {
         return mapper.toSellerListingView(product, List.of());
     }
 
-    /** Bilgileri günceller; durum ve {@code slug} değişmez. Kaldırılmış ilan da düzenlenebilir (ADR-038 §3). */
+    /**
+     * Bilgileri günceller; durum ve {@code slug} değişmez. Kaldırılmış ilan da düzenlenebilir (ADR-038 §3).
+     *
+     * @throws ApiException {@code PRODUCT_NOT_FOUND} veya {@code PRODUCT_STOCK_CHANGED}
+     */
     @Transactional
     public SellerListingView update(long accountId, long productId, ListingRequest request) {
-        var product = ownProduct(accountId, productId);
+        var product = ownProductForUpdate(accountId, productId);
         product.update(request.name().trim(), description(request), ProductUnit.valueOf(request.unit()),
-                Money.of(request.priceAmount(), CURRENCY), request.stockQuantity(),
+                Money.of(request.priceAmount(), CURRENCY), stockToWrite(product, request),
                 request.dispatchDays() == null ? product.getDispatchDays() : request.dispatchDays(), clock.instant());
         storefront.evictProducts(List.of(product.getSlug()));
         return view(product);
@@ -143,16 +149,23 @@ public class ListingService {
      * Fotoğraf ekler (D3, D4): sona eklenir. 5 sınırı, tür, boyut ve piksel
      * sınırı denetlenir; iki boyut yazılır, transaction geri alınırsa silinir.
      *
+     * <p>Fotoğraf, satır kilitlenmeden önce işlenir: bu sırada aynı ürünün
+     * ödemesi beklemez. Sınır, eşzamanlı yüklemeye karşı kilit altında yeniden
+     * denetlenir (ADR-114).
+     *
      * @throws ApiException {@code PRODUCT_PHOTO_LIMIT_REACHED} veya alan bazlı {@code VALIDATION_FAILED}
      */
     @Transactional
     public SellerListingView addPhoto(long accountId, long productId, MultipartFile file) {
-        var product = ownProduct(accountId, productId);
-        int count = photos.countByProductId(productId);
-        if (count >= MAX_PHOTOS) {
-            throw new ApiException(ApiErrorCode.PRODUCT_PHOTO_LIMIT_REACHED, "error.productPhotoLimitReached");
+        var seller = sellers.requireApprovedSeller(accountId);
+        if (!products.existsByIdAndSellerId(productId, seller.getId())) {
+            throw productNotFound();
         }
+        requirePhotoSlot(productId);
         var processed = photoProcessor.process(bytesOf(file));
+
+        var product = products.findOwnForUpdate(productId, seller.getId()).orElseThrow(ListingService::productNotFound);
+        int count = requirePhotoSlot(productId);
         var cardKey = storage.writeWithinTransaction(processed.card());
         var largeKey = storage.writeWithinTransaction(processed.large());
         var now = clock.instant();
@@ -172,7 +185,7 @@ public class ListingService {
      */
     @Transactional
     public SellerListingView deletePhoto(long accountId, long productId, long photoId) {
-        var product = ownProduct(accountId, productId);
+        var product = ownProductForUpdate(accountId, productId);
         var photo = photos.findByIdAndProductId(photoId, productId).orElseThrow(ListingService::productNotFound);
         var all = photos.findByProductIdOrderByPositionAsc(productId);
         boolean visibleStatus = product.getStatus() == ProductStatus.PUBLISHED
@@ -201,7 +214,7 @@ public class ListingService {
      */
     @Transactional
     public SellerListingView reorderPhotos(long accountId, long productId, List<Long> photoIds) {
-        var product = ownProduct(accountId, productId);
+        var product = ownProductForUpdate(accountId, productId);
         var all = photos.findByProductIdOrderByPositionAsc(productId);
         var byId = all.stream().collect(Collectors.toMap(ProductPhoto::getId, Function.identity()));
         if (photoIds.size() != all.size() || new HashSet<>(photoIds).size() != photoIds.size()
@@ -228,14 +241,15 @@ public class ListingService {
         if (transition.actor() != ProductTransition.Actor.SELLER) {
             throw new IllegalArgumentException("Satıcı geçişi değil: " + transition);
         }
-        var product = ownProduct(accountId, productId);
+        var product = ownProductForUpdate(accountId, productId);
         apply(product, transition, null, accountId);
         return view(product);
     }
 
     /**
      * Geçişin ortak adımları (satıcı ve admin): izin, fotoğraf koşulu, durum ve
-     * geçmiş kaydı. Admin kaldırma servisi de bunu kullanır.
+     * geçmiş kaydı. Admin kaldırma servisi de bunu kullanır. Çağıran satırı
+     * kilitlemiş olmalıdır (ADR-114).
      */
     void apply(Product product, ProductTransition transition, String reason, long actorAccountId) {
         if (!product.allows(transition)) {
@@ -257,6 +271,40 @@ public class ListingService {
     Product ownProduct(long accountId, long productId) {
         var seller = sellers.requireApprovedSeller(accountId);
         return products.findByIdAndSellerId(productId, seller.getId()).orElseThrow(ListingService::productNotFound);
+    }
+
+    /** Aynı kapı ve sahiplik; satır, değiştirilmek üzere kilitlenir (ADR-114). */
+    private Product ownProductForUpdate(long accountId, long productId) {
+        var seller = sellers.requireApprovedSeller(accountId);
+        return products.findOwnForUpdate(productId, seller.getId()).orElseThrow(ListingService::productNotFound);
+    }
+
+    /**
+     * Satıcının gördüğü stokla karşılaştırır (ADR-115): dokunulmamış stok, arada
+     * yapılan satışı ezmez; değiştirilmiş stok yalnızca güncel değere dayanıyorsa yazılır.
+     */
+    private static int stockToWrite(Product product, ListingRequest request) {
+        var expected = request.expectedStockQuantity();
+        if (expected == null) {
+            return request.stockQuantity();
+        }
+        if (request.stockQuantity().equals(expected)) {
+            return product.getStockQuantity();
+        }
+        if (product.getStockQuantity() != expected) {
+            throw new ApiException(ApiErrorCode.PRODUCT_STOCK_CHANGED, "error.productStockChanged",
+                    List.of(new ApiException.FieldErrorKey("stockQuantity", "error.productStockChanged")));
+        }
+        return request.stockQuantity();
+    }
+
+    /** @return ilanın fotoğraf sayısı; yeni fotoğrafın sırası da budur */
+    private int requirePhotoSlot(long productId) {
+        int count = photos.countByProductId(productId);
+        if (count >= MAX_PHOTOS) {
+            throw new ApiException(ApiErrorCode.PRODUCT_PHOTO_LIMIT_REACHED, "error.productPhotoLimitReached");
+        }
+        return count;
     }
 
     private SellerListingView view(Product product) {
