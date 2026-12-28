@@ -51,8 +51,21 @@ Doğrulama:
 "$HOME/.jdks/corretto-21.0.12.1/bin/javac" -version   # javac 21.0.12.1
 ```
 
+**`JAVA_HOME` tanımlayın.** Terminalde `./mvnw` bunu ister. Commit öncesi hook, değişken yoksa `~/.jdks` altındaki JDK 21'i kendisi bulur; orada da yoksa durur ve commit oluşmaz. PowerShell'de bir kez:
+
+```powershell
+[Environment]::SetEnvironmentVariable('JAVA_HOME', "$env:USERPROFILE\.jdks\corretto-21.0.12.1", 'User')
+```
+
+Açık programlar yeni değeri görmez. IntelliJ'yi `File → Exit` ile kapatıp Başlat menüsünden açın; IDE içinden yeniden başlatmak eski ortamı sürdürür.
+
+**IntelliJ'yi bağlayın:**
+
+1. `File → Project Structure → Project → SDK`: `corretto-21`. Listede yoksa `Add SDK → JDK` ile `~/.jdks/corretto-21.0.12.1` klasörünü seçin.
+2. `api/pom.xml` dosyasına sağ tıklayıp `Add as Maven Project` deyin. Maven penceresinde `bahceden-api` görünür.
+
 > [!NOTE]
-> Kalıcı `JAVA_HOME` ve `PATH` ayarı **zorunlu değildir** ve bu makinede bilinçli olarak yapılmamıştır: JDK seçimi proje başına IntelliJ üzerinden yönetilir, container'lar kendi JDK imajını taşır. Birden fazla JDK yan yana durabilir (`~/.jdks` altında 21 ve 24 birlikte duruyor).
+> Birden fazla JDK yan yana durabilir (`~/.jdks`); projenin sürümü 21'dir, container'lar kendi JDK imajını taşır.
 
 ### 3. Maven'ı doğrulayın (kurmayın)
 
@@ -151,7 +164,7 @@ docker compose up -d --build --wait   # db + redis (6379) + kafka (9094) + api (
 ## Olası hatalar
 
 - **Hata:** `java: command not found` veya yanlış sürüm (`java -version` 24 gösteriyor)
-  **Çözüm:** Projenin SDK'sı IntelliJ'de `corretto-21.x` seçili mi kontrol edin (`Project Structure → Project → SDK`). Komut satırında çalışıyorsanız `JAVA_HOME` değişkenini o oturum için 21'e ayarlayın.
+  **Çözüm:** Projenin SDK'sı IntelliJ'de `corretto-21.x` seçili mi kontrol edin (`Project Structure → Project → SDK`). Komut satırında ve commit hook'unda `JAVA_HOME` 21'i göstermelidir (2. adım).
 
 - **Hata:** `mvn: command not found`
   **Çözüm:** Maven'ı kurmak gerekmez; adım 3'teki bundled Maven yolunu kullanın veya `api/` içindeyken `./mvnw` çalıştırın.

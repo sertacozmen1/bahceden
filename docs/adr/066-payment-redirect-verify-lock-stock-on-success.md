@@ -43,3 +43,4 @@
 
 ### Nötr / Trade-off
 - Dönüş sayfası tamamlamayı sunucu tarafında, sayfa açılırken yapar; çağrı tekrarlanabilir olduğu için yenileme güvenlidir.
+- **Not (2026-12-22):** ilan işlemleri de aynı satırı kilitler ([ADR-114](114-listing-writes-lock-product-row.md)); öncesinde satıcının kaydı ödemenin düştüğü stoku geri yazabiliyordu.

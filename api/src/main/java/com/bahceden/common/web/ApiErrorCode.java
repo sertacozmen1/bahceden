@@ -79,6 +79,9 @@ public enum ApiErrorCode {
     /** İlan başına fotoğraf sınırı (5) doldu (409, D3). */
     PRODUCT_PHOTO_LIMIT_REACHED(HttpStatus.CONFLICT),
 
+    /** Satıcı stoğu değiştirirken stok satış veya iptalle değişti; hiçbir alan yazılmadı (409, ADR-115). */
+    PRODUCT_STOCK_CHANGED(HttpStatus.CONFLICT),
+
     /** Onaylı satıcının ödeme hesabı yok (404, add-cart-and-checkout D2). */
     PAYOUT_ACCOUNT_NOT_FOUND(HttpStatus.NOT_FOUND),
 

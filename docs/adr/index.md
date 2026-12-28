@@ -134,8 +134,11 @@ Architecture Decision Records, projedeki önemli mimari kararları ve bu kararla
 | 111 | [`ORDER_PAID` olay sözleşmesi: sürümlü topic, kişisel veri yok, anahtar sipariş numarası](111-order-paid-event-contract-versioned-topic-no-pii.md) | Accepted | 2026-11-26 |
 | 112 | [Sipariş ödendi e-postaları olaydan, idempotent bir tüketiciyle gider; işlenemeyen olay `.dlt`'ye düşer](112-order-paid-emails-from-idempotent-consumer.md) | Accepted | 2026-11-26 |
 | 113 | [Redis ve Kafka geliştirmede compose servisidir, testlerde Testcontainers ile gerçek broker'dır](113-redis-kafka-in-compose-and-real-brokers-in-tests.md) | Accepted | 2026-11-26 |
+| 114 | [İlanı değiştiren her işlem ürün satırını kilitler; fotoğraf işleme ve e-posta kilidin dışındadır](114-listing-writes-lock-product-row.md) | Accepted | 2026-12-22 |
+| 115 | [İlan güncellemesinde stok, satıcının gördüğü değerle karşılaştırılarak yazılır](115-stock-written-against-expected-value.md) | Accepted | 2026-12-22 |
+| 116 | [İlan formu, satıcının yazmaya başlarken gördüğü stoku tutar; dokunulmamış kutu sunucudaki stoku gösterir](116-listing-form-tracks-seen-stock.md) | Accepted | 2026-12-22 |
 
-**Sıradaki numara: 114.**
+**Sıradaki numara: 117.**
 
 **Durum değerleri:** `Proposed` (öneri, henüz bağlayıcı değil) · `Accepted` (yürürlükte, bağlayıcı) · `Deprecated` (artık geçerli değil, yerine bir şey gelmedi) · `Superseded by [ADR-XXX]` (yerini başka bir karara bıraktı).
 

@@ -248,6 +248,13 @@ paths:
               $ref: "#/components/schemas/ListingRequest"
         required: true
       responses:
+        "409":
+          description: "Stok, satıcı düzenlerken değişti (PRODUCT_STOCK_CHANGED);\
+            \ hiçbir alan yazılmadı"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "200":
           description: İlan veya ilanlar
           content:
@@ -3915,6 +3922,17 @@ components:
           example: 2
           maximum: 3
           minimum: 1
+        expectedStockQuantity:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: |-
+            Güncellemede satıcının ekranda gördüğü stok. stockQuantity bununla aynıysa stok değişmez;
+            farklıysa yalnızca güncel stok hâlâ bu değerse yazılır, değilse PRODUCT_STOCK_CHANGED döner.
+            Gönderilmezse stockQuantity olduğu gibi yazılır. Yeni ilanda yok sayılır.
+          example: 80
+          minimum: 0
       required:
       - name
       - priceAmount

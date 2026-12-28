@@ -1,6 +1,6 @@
 # Güncel Durum ve Bilinen Sınırlamalar
 
-**Son doğrulama:** 2026-11-26
+**Son doğrulama:** 2026-12-22
 
 > **Bu dosya projenin gerçeğidir.** Sunum, yol haritası, ürün belgesi veya herhangi bir planlama dokümanı "şu an ne var?" sorusuna cevap olarak kullanılamaz (`AGENTS.md` §5.4). Şüphede **kod** ve bu dosya esastır.
 > Bir katmanın durumu, bilinen bir sınırlama veya sapma değiştiğinde bu dosya **aynı commit'te** güncellenir (`AGENTS.md` §6.4).
@@ -19,14 +19,14 @@
 - **Ayıplı ürün iadesi:** alıcı teslimden sonraki 48 saat içinde sorunlu satırları, adetleri, açıklamayı ve 1–3 fotoğrafı bildirir. Üretici 48 saat içinde tamamını kabul eder, adetli kısmi iade önerir (para etkisi önizlenir) ya da gerekçeyle reddeder; yanıt vermezse talep Bahçeden ekibine düşer. Teklif veya retten sonra alıcı 48 saat içinde kabul eder ya da ekibe taşır; sessiz kalırsa teklif uygulanır, ret kesinleşir. Admin `/admin/claims`'ten satır başına adetle iade eder veya reddeder. İade üreticinin payından düşer, komisyon kalan tutar üzerinden yeniden hesaplanır, tam iadede kargo da döner; stok geri eklenmez. Her adımda e-posta gider.
 - **Dil:** arayüz, sunucu mesajları ve e-postalar Türkçe ve İngilizce; oturum açıkken dil menüsünden yapılan seçim e-postaların dilini de değiştirir (ADR-098, ADR-099).
 
-359 `api` testi ve 317 `web` testi yeşil. Gerçek ödeme sağlayıcısı ve gerçek kargo entegratörü **yok**; ikisi de sahte uygulamayla çalışır.
+392 `api` testi ve 322 `web` testi yeşil. Gerçek ödeme sağlayıcısı ve gerçek kargo entegratörü **yok**; ikisi de sahte uygulamayla çalışır.
 
 ## 2. Katman durumu
 
 | Katman | Durum | Kanıt |
 |---|---|---|
 | `AGENTS.md` (anayasa) | ✅ Yazıldı, yürürlükte | Depo kökü, 500 satır |
-| `docs/adr/` | ✅ ADR-001…113 (004 superseded, 022 ADR-108 ile superseded; 008 §4, 017 ile değişti; 002'nin `web/` bütçesi 027 ve 029 ile, 027'nin tema maddesi 028 ile, 085'in 3. maddesi 101 ile, 017 §2 ve 025'in son maddesi 103 ile değişti) | [ADR index](../adr/index.md) |
+| `docs/adr/` | ✅ ADR-001…116 (004 superseded, 022 ADR-108 ile superseded; 008 §4, 017 ile değişti; 002'nin `web/` bütçesi 027 ve 029 ile, 027'nin tema maddesi 028 ile, 085'in 3. maddesi 101 ile, 017 §2 ve 025'in son maddesi 103 ile değişti) | [ADR index](../adr/index.md) |
 | `docs/` (Diátaxis) | ✅ İskelet + şablonlar + beş how-to + sekiz feature kaydı + beş ürün belgesi + tasarım sistemi dökümü | `docs/` ağacı |
 | `openspec/` | ✅ On sekiz change **archive edildi** | `changes/archive/2026-10-06-add-storefront-product-listing/`, `changes/archive/2026-10-07-add-account-and-session/`, `changes/archive/2026-10-07-add-i18n/`, `changes/archive/2026-10-07-add-password-reset/`, `changes/archive/2026-10-08-add-seller-onboarding/`, `changes/archive/2026-10-08-add-product-listings/`, `changes/archive/2026-10-08-add-cart-and-checkout/`, `changes/archive/2026-10-09-change-session-persistence/`, `changes/archive/2026-10-10-add-shipments/`, `changes/archive/2026-10-14-add-defect-claims/`, `changes/archive/2026-10-17-add-password-change/`, `changes/archive/2026-10-19-add-delivered-email/`, `changes/archive/2026-10-19-add-checkout-email-verification/`, `changes/archive/2026-10-20-add-stale-record-cleanup/`, `changes/archive/2026-10-21-add-account-locale-update/`, `changes/archive/2026-10-21-change-deadline-sweeps-and-admin-claim-email/`, `changes/archive/2026-10-26-add-two-factor-toggle/`, `changes/archive/2026-10-27-change-cancel-rejection-syncs-shipment/`; açık change: `add-redis-cache-and-order-paid-event` (uygulandı ve sync edildi 2026-11-26, archive onayı bekliyor); `specs/storefront-catalog`, `specs/account-identity`, `specs/localization`, `specs/seller-onboarding`, `specs/product-listings`, `specs/seller-payout-details`, `specs/cart-and-checkout`, `specs/orders`, `specs/shipments` ve `specs/defect-claims` geçerli davranış sözleşmeleri |
 | `.claude/` (opsx komutları + skill'ler) | ✅ Kurulu | `.claude/commands/opsx/`, `.claude/skills/` |
@@ -59,7 +59,7 @@ Geliştirme makinesinde 2026-10-06'da doğrulanan sürümler:
 | L1 | Gerçek ödeme ve gerçek kargo yok | Ödeme sahte sağlayıcıyla (her işlemi onaylar), gönderi sahte entegratörle (zamanla ilerler, "teslim edilemedi" üretmez) çalışır; canlıda ödeme alınamaz ve gönderi açılamaz. Ayıplı ürün iadesi sahte sağlayıcıda tek iade çağrısıyla yapılır; gerçek sağlayıcıda kısmi iadenin üretici ve pazaryeri payına bölünmesi sağlayıcı seçimine bağlı (KALANLAR A1) |
 | L2 | `openspec` CLI kurulu değil | `/opsx:*` komutları çalışmaz; change artefaktları ve spec sync elle yapılıyor (yapı `AGENTS.md` §5.2'ye uygun) |
 | L3 | Vitrin gözle doğrulanmadı | 375 px / 1440 px ve açık / koyu temada insan doğrulaması yapılmadı; CSS mobil önce yazıldı ve iki tema token'ı tanımlı |
-| L4 | `pre-commit` hook'u kabuğun JAVA_HOME'unu kullanır | Hook `./mvnw` çağırırken oturumdaki JDK ile koşar; bu makinede Corretto 24 enjekte edildiği için testler yerelde 24, CI'da 21 üzerinde çalıştı. Sürüm farkı bugün soruna yol açmadı ama tek doğru sürüm 21'dir |
+| L4 | `pre-commit` hook'u kabuğun JAVA_HOME'unu kullanır | Değişken başka bir JDK'yı gösterirse testler o sürümle koşar. Tanımlı değilse hook `~/.jdks` altındaki JDK 21'i bulur ([Yerel geliştirme](../how-to/yerel-gelistirme.md)) |
 | L5 | `pre-commit` hook'u klon başına ayarlanır | `git config core.hooksPath .githooks` yeni klonda tekrar çalıştırılmalı. Bootstrap commit'leri `--no-verify` ile atıldı (dosyalar commit'lenmeden `git-revision` eklentisi strict derlemeyi kırıyor) |
 | L8 | Ticari kararlar sonraki dilimleri blokluyor | Ödeme sağlayıcısı (A1) ve kargo entegratörü (A2) seçimi canlıda ödeme ve gönderiyi blokluyor; para akışı, komisyon, iade, kargo ücreti ve süre 2026-10-08'de karara bağlandı (ADR-054…058), sipariş dilimi `fake` sağlayıcılarla başlayabilir. MVP kapsamı (A4), bildirim kanalı (B4), barındırma (B5) ve satıcı verisinin saklama süresi / aydınlatma (A5) UNDECIDED. Satıcı onboarding (A3) ve dosya depolama (B3) 2026-10-08'de karara bağlandı (ADR-037…039) |
 | L10 | İstemci adresi ağ düzenine güvenir | Next.js istemcinin gönderdiği `X-Forwarded-For` başlığını korur; `web` doğrudan internete açılırsa adres tabanlı hız sınırı sahte başlıkla atlatılabilir. Üretimde `web` önünde başlığı kendisi yazan bir reverse proxy gerekir (B5) |
@@ -88,6 +88,7 @@ Geliştirme makinesinde 2026-10-06'da doğrulanan sürümler:
 | L41 | Ölü mektup topic'i elle incelenir | `bahceden.order.paid.v1.dlt`'ye düşen olay otomatik yeniden oynatılmaz; yayınlanmamış outbox satırı ve DLT için izleme/alarm yok (barındırma ve izleme kararı, KALANLAR B5) |
 | L42 | Redis kesintisinde istekler yavaşlar | Hız sınırı ve vitrin cache'i fail-open çalışır, ama her istek komut zaman aşımı kadar bekler (compose'da ölçüldü: vitrin listesi ve detay ~1 sn, giriş ~0,7 sn). Kesinti boyunca hız sınırı örnek başınadır ([ADR-108](../adr/108-rate-limit-counters-in-redis-fail-open.md), [ADR-109](../adr/109-storefront-read-cache-redis-evict-after-commit.md)) |
 | L43 | Vitrin cache'i servis dışı yazmaları görmez | Veritabanında doğrudan SQL ile yapılan değişiklik (seed, elle düzeltme) en çok 60 sn eski görünür; servis yolundan yapılan değişiklik commit sonrası silinir ([ADR-109](../adr/109-storefront-read-cache-redis-evict-after-commit.md)) |
+| L44 | Boş veritabanında `uretici@ornek.test` "Hesabım" sayfasını açamaz | Geliştirme seed'inin onaylı satıcısında belge kaydı yok; `SellerService.currentDocument` hata fırlatır ve sayfa 500 alır. Yalnızca dev verisinde; gerçek başvuru belgesiz olamaz. 2026-12-22'de görüldü, düzeltilmedi |
 
 ## 5. Bilinen sapmalar (kod ↔ ADR/spec)
 

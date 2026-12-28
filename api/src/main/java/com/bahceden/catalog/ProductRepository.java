@@ -28,6 +28,12 @@ import org.springframework.data.jpa.repository.Query;
  * <p>Sıralama sorgunun içinde sabittir ({@code published_at desc, id desc}):
  * istemci bu dilimde sıralama parametresi göndermez ve eşit yayın tarihlerinde
  * sayfalar arası tutarlılık ikincil ölçütle garanti edilir.
+ *
+ * <p><strong>Ürünü değiştiren her akış satırı {@code …ForUpdate} sorgusuyla
+ * okur</strong> (ADR-114). Hibernate değişen ürünün bütün kolonlarını yazar;
+ * kilitsiz okunan ürün, arada düşen stoğu veya değişen durumu eski değerine
+ * döndürürdü. Kilitli sorgudan önce aynı transaction'da ürün kilitsiz
+ * yüklenmez: Hibernate yüklü entity'yi tazelemez.
  */
 public interface ProductRepository extends JpaRepository<Product, Long> {
 
@@ -53,6 +59,19 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
      * satıcının ilanı boş döner ve uç 404 verir; varlık açığa çıkmaz.
      */
     Optional<Product> findByIdAndSellerId(long id, long sellerId);
+
+    /** Satıcının kendi ilanı, değiştirmek üzere kilitli (ADR-114); sahiplik yine sorgudadır. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Product p where p.id = :id and p.seller.id = :sellerId")
+    Optional<Product> findOwnForUpdate(long id, long sellerId);
+
+    /** Admin denetimi için ilan, değiştirmek üzere kilitli (ADR-114). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Product p where p.id = :id")
+    Optional<Product> findByIdForUpdate(long id);
+
+    /** Sahiplik ön denetimi; entity yüklemez, sonraki kilitli okuma güncel satırı görür. */
+    boolean existsByIdAndSellerId(long id, long sellerId);
 
     /** Satıcı paneli listesi: en son güncellenen üstte. Satıcı zaten bilinir, birleştirme yok. */
     @Query("select p from Product p where p.seller.id = :sellerId order by p.updatedAt desc, p.id desc")

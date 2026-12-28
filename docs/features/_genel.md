@@ -1,6 +1,6 @@
 # Genel: Feature'a Bağlı Olmayan İşler
 
-**Son değişiklik:** 2026-11-26
+**Son değişiklik:** 2026-12-22
 
 Dokümantasyon altyapısı, geliştirme araçları, AI kural dosyaları, CI ve tek bir feature'a bağlanamayan altyapı işleri burada kayıt altına alınır. Bir feature'a ait değişiklik buraya **yazılmaz**; ilgili feature dosyasına gider.
 
@@ -28,6 +28,8 @@ Dokümantasyon altyapısı, geliştirme araçları, AI kural dosyaları, CI ve t
 
 ## Tarihçe
 
+- 2026-12-22: Yerel geliştirme veritabanındaki fotoğrafsız 8 deneme ürünü silindi; yerine satıcı API'siyle fotoğraflı 22 ilan eklendi (fotoğraflar Wikimedia Commons, CC / kamu malı). Siparişlerde geçen iki E2E deneme ilanı silinmedi, arşivlendi. Hesaplar ve satıcılar değişmedi. Yalnızca yerel veri: seed changeset'lerine dokunulmadı, sıfırdan kurulan veritabanında `002-dev-seed-catalog` ürünleri fotoğrafsız gelir.
+- 2026-12-22: Yerel geliştirme rehberine kalıcı `JAVA_HOME` ve IntelliJ (SDK 21, `api/pom.xml` Maven projesi) adımları eklendi; `JAVA_HOME` tanımsızken commit hook'u duruyordu; hook artık `~/.jdks` altındaki JDK 21'i kendisi bulur (L4).
 - 2026-11-26: Redis ve Kafka için geliştirme ve test altyapısı belgelendi ([ADR-113](../adr/113-redis-kafka-in-compose-and-real-brokers-in-tests.md), change `add-redis-cache-and-order-paid-event` Faz 5). Yeni how-to: [Kafka olaylarını ve Redis'i yerelde izleme](../how-to/kafka-ve-redis-izleme.md). Yerel geliştirme rehberi ve README güncellendi: servisler, bellek ihtiyacı, gecikmeli sipariş e-postası. `00-current-state.md`'ye L40–L43, KALANLAR B5'e üretimde Redis/Kafka sorusu eklendi. Compose üzerinde uçtan uca denendi: ödeme → olay → iki e-posta; Kafka durdurulunca olay bekledi, broker dönünce e-postalar bir kez gitti; Redis durdurulunca vitrin ve giriş çalıştı.
 - 2026-11-26: Redis ve Kafka bütçeye eklendi ([ADR-107](../adr/107-redis-and-kafka-added-to-budget.md), change `add-redis-cache-and-order-paid-event` Faz 0): `AGENTS.md` §3'e kullanım yerleriyle sınırlı istisna, K7 tablosu ve ADR-002 değişim tablosu güncellendi; `docker-compose.yml`'a `redis` (7.2, kalıcılık kapalı) ve `kafka` (3.9.1, KRaft tek düğüm) servisleri, `api`'ye bağlantı değişkenleri; testler Testcontainers ile gerçek Redis ve Kafka'ya bağlanır. Bu fazda davranış değişmedi.
 - 2026-11-26: README'nin ilk ekranı İngilizce oldu (tanım, stack, çalışan dilimler, mimari diyagramı, doğrulanmış `docker compose` hızlı başlangıcı, test komutları, CI rozeti, `docs/screenshots/` altında dört ekran görüntüsü); Türkçe içerik "Türkçe dokümantasyon" başlığına taşındı. Uygulama kodu yazılmadan önceki döneme ait eskimiş ifadeler (README, yerel geliştirme rehberi, eğitimler, feature sınırları, domain modeli, API referansı, güncel durum rakamları) koda göre düzeltildi. `.gitattributes` eklendi: Windows'ta `core.autocrlf=true` ile alınan klonda `api/mvnw` CRLF'li geldiği için `docker compose up --build` api imajında exit 127 ile düşüyordu.

@@ -204,6 +204,9 @@ nav:
     - "ADR-111 · ORDER_PAID olay sözleşmesi": adr/111-order-paid-event-contract-versioned-topic-no-pii.md
     - "ADR-112 · Olaydan e-posta tüketicisi": adr/112-order-paid-emails-from-idempotent-consumer.md
     - "ADR-113 · Compose ve testlerde Redis/Kafka": adr/113-redis-kafka-in-compose-and-real-brokers-in-tests.md
+    - "ADR-114 · İlan işlemleri ürün satırını kilitler": adr/114-listing-writes-lock-product-row.md
+    - "ADR-115 · Stok beklenen değerle yazılır": adr/115-stock-written-against-expected-value.md
+    - "ADR-116 · İlan formu görülen stoku tutar": adr/116-listing-form-tracks-seen-stock.md
   - Nasıl Yapılır (How-to):
     - Genel Bakış: how-to/index.md
     - Yerel Geliştirme Ortamı: how-to/yerel-gelistirme.md

@@ -25,5 +25,7 @@ export function listingBodyFrom(body: Record<string, unknown>): Record<string, u
     priceAmount: pick("priceAmount"),
     stockQuantity: pick("stockQuantity"),
     dispatchDays: pick("dispatchDays"),
+    // İletilmezse `api` stoku karşılaştırmadan yazar ve aradaki satış ezilir (ADR-115).
+    expectedStockQuantity: pick("expectedStockQuantity"),
   };
 }
